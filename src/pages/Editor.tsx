@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '@/lib/db'
+import { queueSyncChange } from '@/lib/syncQueue'
 import {
   parseTagsInput,
   saveChordData,
@@ -96,6 +97,9 @@ function SongEditor({ songId }: { songId: string }) {
   const [lyricsDraft, setLyricsDraft] = useState('')
   const [lines, setLines] = useState<LyricLine[] | null>(null)
   const [picker, setPicker] = useState<{ lineIndex: number; tokenIndex: number; syllableIndex: number } | null>(null)
+  /** Quando o acorde escolhido troca um que já existia ali (item 188) —
+   * pergunta se é só essa ocorrência ou todas as iguais na música. */
+  const [pendingReplace, setPendingReplace] = useState<{ oldChord: string; newChord: string } | null>(null)
   const [saveState, setSaveState] = useState<SaveState>('idle')
   const [rawMode, setRawMode] = useState(false)
   const [rawDraft, setRawDraft] = useState('')
@@ -111,9 +115,13 @@ function SongEditor({ songId }: { songId: string }) {
 
   // Sincroniza o estado local de edição sempre que a letra/cifra mudar no
   // banco (letra inicial salva, ou uma alteração vinda de outra aba) — mas
-  // não quando o valor já é o que acabamos de salvar nós mesmos.
+  // não quando o valor já é o que acabamos de salvar nós mesmos, nem
+  // enquanto tiver uma edição local ainda não salva (senão uma sincronização
+  // em segundo plano, que roda a cada 20s, podia chegar bem no meio dos
+  // 400ms de espera do commitLines e apagar o último acorde escolhido).
   useEffect(() => {
     if (!song) return
+    if (saveTimeout.current) return
     if (song.chordData.chordProSource === lastLoadedSource.current) return
     lastLoadedSource.current = song.chordData.chordProSource
     setLines(song.chordData.lines.length > 0 ? song.chordData.lines : parseChordPro(song.lyrics))
@@ -126,8 +134,13 @@ function SongEditor({ songId }: { songId: string }) {
   function commitLines(newLines: LyricLine[]) {
     setLines(newLines)
     setSaveState('saving')
+    // Marca como "pendente" já de cara (não só depois do debounce) — assim
+    // uma sincronização que caia bem nesse meio tempo não sobrescreve essa
+    // música com a versão antiga vinda da nuvem.
+    queueSyncChange('songs', song!.id)
     if (saveTimeout.current) clearTimeout(saveTimeout.current)
     saveTimeout.current = setTimeout(async () => {
+      saveTimeout.current = undefined
       const source = renderChordPro(newLines)
       lastLoadedSource.current = source
       await saveChordData(song!.id, { chordProSource: source, lines: newLines })
@@ -141,6 +154,18 @@ function SongEditor({ songId }: { songId: string }) {
 
   function handleChordSelect(chord: string) {
     if (!picker || !lines) return
+    const activeToken = lines[picker.lineIndex].tokens[picker.tokenIndex]
+    const existing = chordAtSyllable(activeToken, picker.syllableIndex)
+    if (existing && existing !== chord) {
+      setPendingReplace({ oldChord: existing, newChord: chord })
+      return
+    }
+    applyChordToOccurrence(chord)
+  }
+
+  /** Troca o acorde só nessa ocorrência (palavra/sílaba) específica. */
+  function applyChordToOccurrence(chord: string | undefined) {
+    if (!picker || !lines) return
     const newLines = lines.map((line, li) => {
       if (li !== picker.lineIndex) return line
       const tokens = line.tokens.map((t, ti) =>
@@ -150,19 +175,32 @@ function SongEditor({ songId }: { songId: string }) {
     })
     commitLines(newLines)
     setPicker(null)
+    setPendingReplace(null)
+  }
+
+  /** Troca TODA ocorrência de `oldChord` pra `newChord`, na música inteira. */
+  function applyChordToAllOccurrences(oldChord: string, newChord: string) {
+    if (!lines) return
+    if (!window.confirm(`Trocar TODAS as ocorrências de "${oldChord}" por "${newChord}" nesta música? Essa ação não tem como desfazer.`)) {
+      return
+    }
+    const newLines = lines.map((line) => ({
+      ...line,
+      tokens: line.tokens.map((t) => {
+        if (t.pieces) {
+          const pieces = t.pieces.map((p) => (p.chord === oldChord ? { ...p, chord: newChord } : p))
+          return { ...t, pieces, chord: pieces.find((p) => p.chord)?.chord }
+        }
+        return t.chord === oldChord ? { ...t, chord: newChord } : t
+      }),
+    }))
+    commitLines(newLines)
+    setPicker(null)
+    setPendingReplace(null)
   }
 
   function handleChordRemove() {
-    if (!picker || !lines) return
-    const newLines = lines.map((line, li) => {
-      if (li !== picker.lineIndex) return line
-      const tokens = line.tokens.map((t, ti) =>
-        ti === picker.tokenIndex ? setChordAtSyllable(t, picker.syllableIndex, undefined) : t,
-      )
-      return { ...line, tokens }
-    })
-    commitLines(newLines)
-    setPicker(null)
+    applyChordToOccurrence(undefined)
   }
 
   /** Arrastar um acorde para outra palavra troca os dois (item 171: "arrastado horizontalmente"). */
@@ -477,6 +515,40 @@ function SongEditor({ songId }: { songId: string }) {
           />
         )
       })()}
+
+      {pendingReplace && (
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4"
+          onClick={() => setPendingReplace(null)}
+        >
+          <div className="w-full max-w-sm rounded-xl bg-surface p-4" onClick={(e) => e.stopPropagation()}>
+            <p className="text-sm">
+              Essa palavra já tinha o acorde <strong>{pendingReplace.oldChord}</strong>. Trocar para{' '}
+              <strong>{pendingReplace.newChord}</strong>:
+            </p>
+            <div className="mt-3 flex flex-col gap-2">
+              <button
+                className="tap-target rounded-md border border-slate-300 px-3 py-2 text-sm dark:border-slate-700"
+                onClick={() => applyChordToOccurrence(pendingReplace.newChord)}
+              >
+                Alterar só essa
+              </button>
+              <button
+                className="tap-target rounded-md border border-red-300 px-3 py-2 text-sm text-red-500"
+                onClick={() => applyChordToAllOccurrences(pendingReplace.oldChord, pendingReplace.newChord)}
+              >
+                Alterar todas nesta música
+              </button>
+              <button
+                className="tap-target rounded-md px-3 py-2 text-sm text-slate-500"
+                onClick={() => setPendingReplace(null)}
+              >
+                Cancelar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
