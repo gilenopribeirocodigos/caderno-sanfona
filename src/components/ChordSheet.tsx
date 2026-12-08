@@ -20,6 +20,9 @@ interface ChordSheetProps {
   activeChord?: string
   /** false = só a letra, sem a linha de cifra acima — mais compacto (item 179). */
   showChords?: boolean
+  /** true = espaçamento apertado entre linhas, mesmo com a cifra visível
+   * (item 189) — cabe mais linhas na tela sem perder a posição do acorde. */
+  compact?: boolean
 }
 
 export interface WordRef {
@@ -43,6 +46,7 @@ export default function ChordSheet({
   onChordPreview,
   activeChord,
   showChords = true,
+  compact = false,
 }: ChordSheetProps) {
   const [dragChord, setDragChord] = useState<string | null>(null)
   const [dragPos, setDragPos] = useState<{ x: number; y: number } | null>(null)
@@ -101,7 +105,7 @@ export default function ChordSheet({
   }
 
   return (
-    <div className={`flex flex-col ${showChords ? 'gap-3' : 'gap-1'}`}>
+    <div className={`flex flex-col ${showChords && !compact ? 'gap-3' : 'gap-1'}`}>
       {dragChord && dragPos && (
         <div
           className="pointer-events-none fixed z-50 rounded bg-slate-900 px-2 py-1 text-sm font-bold text-white shadow-lg dark:bg-slate-100 dark:text-slate-900"
@@ -119,7 +123,7 @@ export default function ChordSheet({
           )
         }
         if (line.tokens.length === 0) {
-          return <div key={li} className={showChords ? 'h-2' : 'h-1'} />
+          return <div key={li} className={showChords && !compact ? 'h-2' : 'h-1'} />
         }
         return (
           <div key={li} className="flex flex-wrap items-end gap-x-1 gap-y-1">

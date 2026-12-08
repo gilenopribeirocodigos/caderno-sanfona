@@ -89,7 +89,17 @@ export default function Play() {
   const [showVisual, setShowVisual] = useState(false)
   const [showBatuque, setShowBatuque] = useState(false)
   const [showMedia, setShowMedia] = useState(false)
-  const [showChords, setShowChords] = useState(true)
+  // Três densidades (item 189): cifra normal, cifra com espaçamento
+  // apertado ("compacto", cabe mais linha na tela), ou só a letra.
+  const [density, setDensity] = useState<'cifra' | 'compacto' | 'soletra'>('cifra')
+  const showChords = density !== 'soletra'
+  const compact = density === 'compacto'
+  function cycleDensity() {
+    setDensity((d) => (d === 'cifra' ? 'compacto' : d === 'compacto' ? 'soletra' : 'cifra'))
+  }
+  function densityLabel(d: typeof density): string {
+    return d === 'cifra' ? '🎸 Cifra' : d === 'compacto' ? '📏 Compacto' : '📝 Só letra'
+  }
   const [showLesson, setShowLesson] = useState(false)
   const [showMoreControls, setShowMoreControls] = useState(false)
   const [activeChord, setActiveChord] = useState<string | undefined>()
@@ -397,12 +407,12 @@ export default function Play() {
             </button>
             <button
               className={`tap-target rounded-md border px-2 text-xs ${
-                !showChords ? 'border-slate-900 bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900' : 'border-slate-300 dark:border-slate-700'
+                density !== 'cifra' ? 'border-slate-900 bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900' : 'border-slate-300 dark:border-slate-700'
               }`}
-              title="Ocultar a cifra e ver só a letra"
-              onClick={() => setShowChords((v) => !v)}
+              title="Alterna entre cifra normal, compacta (cabe mais linha) e só a letra"
+              onClick={cycleDensity}
             >
-              {showChords ? '🎸 Cifra' : '📝 Só letra'}
+              {densityLabel(density)}
             </button>
             {hasMedia && (
               <button
@@ -454,12 +464,12 @@ export default function Play() {
             </button>
             <button
               className={`tap-target rounded-md border px-2 py-1 text-xs ${
-                !showChords ? 'border-slate-900 bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900' : 'border-slate-300 dark:border-slate-700'
+                density !== 'cifra' ? 'border-slate-900 bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900' : 'border-slate-300 dark:border-slate-700'
               }`}
-              title="Ocultar a cifra e ver só a letra"
-              onClick={() => setShowChords((v) => !v)}
+              title="Alterna entre cifra normal, compacta (cabe mais linha) e só a letra"
+              onClick={cycleDensity}
             >
-              {showChords ? '🎸 Cifra' : '📝 Só letra'}
+              {densityLabel(density)}
             </button>
             {hasMedia && (
               <button
@@ -501,7 +511,7 @@ export default function Play() {
               </div>
               <button className="tap-target mb-1 w-full rounded-md border border-slate-300 text-left px-3 text-xs dark:border-slate-700" onClick={() => { toggleFullscreen(); setShowMoreControls(false) }}>{isFullscreen ? 'Sair da tela cheia' : 'Tela cheia'}</button>
               <button className="tap-target mb-1 w-full rounded-md border border-slate-300 text-left px-3 text-xs dark:border-slate-700" onClick={() => { setShowVisual((v) => !v); setShowMoreControls(false) }}>{showVisual ? 'Ocultar sanfona visual' : 'Sanfona visual'}</button>
-              <button className="tap-target mb-1 w-full rounded-md border border-slate-300 text-left px-3 text-xs dark:border-slate-700" onClick={() => { setShowChords((v) => !v); setShowMoreControls(false) }}>{showChords ? 'Ocultar cifra (só letra)' : 'Mostrar cifra'}</button>
+              <button className="tap-target mb-1 w-full rounded-md border border-slate-300 text-left px-3 text-xs dark:border-slate-700" onClick={() => { cycleDensity(); setShowMoreControls(false) }}>{densityLabel(density)} (toque pra alternar)</button>
               <button className="tap-target mb-2 w-full rounded-md border border-slate-300 text-left px-3 text-xs dark:border-slate-700" onClick={() => { setControlsVisible(false); setShowMoreControls(false) }}>Ocultar controles</button>
               <label className="mb-1 block text-xs text-slate-500">Velocidade da rolagem
                 <div className="mt-1 flex items-center gap-2">
@@ -560,6 +570,7 @@ export default function Play() {
               onChordTap={setActiveChord}
               onChordPreview={(chord, x, y, ref) => setPreviewChord({ chord, x, y, ref })}
               showChords={showChords}
+              compact={compact}
             />
           </div>
 
