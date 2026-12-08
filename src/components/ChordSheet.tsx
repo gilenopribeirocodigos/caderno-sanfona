@@ -157,7 +157,7 @@ export default function ChordSheet({
                   {showChords && !token.pieces && (
                   <span
                     style={{ fontSize: chordSize }}
-                    className={`font-bold leading-tight ${
+                    className={`font-bold ${compact ? 'leading-none' : 'leading-tight'} ${
                       token.chord && token.chord === activeChord
                         ? 'rounded bg-amber-400 px-1 text-slate-900'
                         : 'text-sky-600 dark:text-sky-400'
@@ -170,7 +170,7 @@ export default function ChordSheet({
                   </span>
                   )}
                   {!token.pieces && (
-                    <span style={{ fontSize }} className="leading-tight">
+                    <span style={{ fontSize }} className={compact ? 'leading-none' : 'leading-tight'}>
                       {token.text || ' '}
                     </span>
                   )}
@@ -181,7 +181,7 @@ export default function ChordSheet({
                           {showChords && (
                             <span
                               style={{ fontSize: chordSize }}
-                              className={`font-bold leading-tight ${
+                              className={`font-bold ${compact ? 'leading-none' : 'leading-tight'} ${
                                 piece.chord && piece.chord === activeChord
                                   ? 'rounded bg-amber-400 px-1 text-slate-900'
                                   : 'text-sky-600 dark:text-sky-400'
@@ -193,7 +193,7 @@ export default function ChordSheet({
                               )}
                             </span>
                           )}
-                          <span style={{ fontSize }} className="leading-tight">
+                          <span style={{ fontSize }} className={compact ? 'leading-none' : 'leading-tight'}>
                             {piece.text}
                           </span>
                         </span>
