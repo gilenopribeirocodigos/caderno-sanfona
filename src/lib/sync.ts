@@ -142,6 +142,7 @@ function settingsToRemote(s: AppSettings, userId: string) {
     accordion_type: s.accordionType,
     help_level: s.helpLevel,
     external_controller_mapping: s.externalControllerMapping,
+    syllable_overrides: s.syllableOverrides ?? {},
   }
 }
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -156,6 +157,7 @@ function settingsFromRemote(r: any): AppSettings {
     accordionType: r.accordion_type,
     helpLevel: r.help_level,
     externalControllerMapping: r.external_controller_mapping ?? {},
+    syllableOverrides: r.syllable_overrides ?? {},
   }
 }
 

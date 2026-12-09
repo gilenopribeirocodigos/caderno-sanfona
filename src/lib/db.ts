@@ -71,6 +71,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   accordionType: '120',
   helpLevel: 'iniciante',
   externalControllerMapping: {},
+  syllableOverrides: {},
 }
 
 export async function ensureDefaultSettings(): Promise<AppSettings> {

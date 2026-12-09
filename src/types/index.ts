@@ -124,4 +124,7 @@ export interface AppSettings {
   accordionType: AccordionType
   helpLevel: HelpLevel
   externalControllerMapping: ExternalControllerMapping
+  /** Correções manuais de divisão silábica (item 191), por palavra em
+   * minúsculas — "quando eu corrigir, não erra mais essa palavra". */
+  syllableOverrides?: Record<string, string[]>
 }

@@ -9,9 +9,11 @@
  *   não se separam.
  * - consoante dupla (rr, ss) e a maioria dos outros encontros consonantais
  *   se separam.
- * - ditongos/tritongos ficam juntos; hiato tentamos aproximar olhando
- *   vogais fortes repetidas (regra imperfeita, mas suficiente pra só
- *   posicionar o acorde — não precisa ser 100% linguisticamente exato).
+ * - ditongos/tritongos ficam juntos; um "í"/"ú" acentuado sempre quebra em
+ *   hiato (regra ortográfica sem exceção: "sa-í-da", "a-ça-í", "e-go-ís-mo").
+ *   Hiato sem acento (tipo "Ma-ri-a") depende de como a palavra é falada e
+ *   não dá pra saber só pelas letras — por isso dá pra corrigir manualmente
+ *   e o app guarda a correção por palavra (ver `getSyllables`).
  */
 
 const VOWELS = new Set('aeiouáéíóúâêôãõàAEIOUÁÉÍÓÚÂÊÔÃÕÀ')
@@ -22,6 +24,12 @@ const INSEPARABLE_CLUSTERS = new Set([
 
 function isVowel(ch: string): boolean {
   return VOWELS.has(ch)
+}
+
+/** "í"/"ú" com acento agudo nunca formam ditongo — sempre começam uma
+ * sílaba nova (hiato), regra ortográfica sem exceção. */
+function isForcedHiatoVowel(ch: string): boolean {
+  return ch === 'í' || ch === 'ú'
 }
 
 /** Marca o "u" de "qu"/"gu" antes de e/i (que, qui, gue, gui) como mudo —
@@ -54,7 +62,7 @@ export function splitSyllables(word: string): string[] {
       // uma 3ª vogal seguida já é o núcleo da sílaba seguinte (ex: "a-BOI-AR",
       // não um "tritongo" gigante), tritongo de verdade (ex: "Paraguai") é raro
       // demais pra valer a complexidade extra aqui.
-      if (i < word.length && vowelAt(i)) i++
+      if (i < word.length && vowelAt(i) && !isForcedHiatoVowel(lower[i])) i++
       // Agora i está numa consoante (ou fim da palavra) — decide o corte
       // olhando o grupo de consoantes até a próxima vogal.
       const consStart = i
@@ -95,6 +103,15 @@ export function splitSyllables(word: string): string[] {
   }
   syllables.push(word.slice(start))
   return syllables.filter((s) => s.length > 0)
+}
+
+/** Como `splitSyllables`, mas primeiro olha se o usuário já corrigiu essa
+ * palavra manualmente (item 191) — guardado em `settings.syllableOverrides`,
+ * por palavra (minúsculas), vale pra qualquer música. */
+export function getSyllables(word: string, overrides?: Record<string, string[]>): string[] {
+  const override = overrides?.[word.toLowerCase()]
+  if (override && override.join('') === word) return override
+  return splitSyllables(word)
 }
 
 /** Índices (posição no texto original) onde cada sílaba começa. */

@@ -8,6 +8,12 @@ export function parseChordPro(source: string): LyricLine[] {
   return source.split('\n').map(parseLine)
 }
 
+/** Identidade só do texto de uma linha (sem os acordes) — usada pra achar
+ * linhas "iguais" em outro ponto da música (item 190, copiar cifra). */
+export function lineTextKey(line: LyricLine): string {
+  return line.tokens.map((t) => t.text).join(' ')
+}
+
 function parseLine(rawLine: string): LyricLine {
   if (rawLine.startsWith(SECTION_PREFIX)) {
     return { section: rawLine.slice(SECTION_PREFIX.length).trim(), tokens: [] }

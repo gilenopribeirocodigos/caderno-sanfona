@@ -1,6 +1,7 @@
-import { useRef, useState } from 'react'
+import { Fragment, useRef, useState } from 'react'
 import type { ChordNotation, LyricLine } from '@/types'
 import { formatChordForDisplay } from '@/utils/chords'
+import { lineTextKey } from '@/utils/chordpro'
 
 interface ChordSheetProps {
   lines: LyricLine[]
@@ -23,6 +24,10 @@ interface ChordSheetProps {
   /** true = espaçamento apertado entre linhas, mesmo com a cifra visível
    * (item 189) — cabe mais linhas na tela sem perder a posição do acorde. */
   compact?: boolean
+  /** Presente = mostra, embaixo de toda linha já chorada, um botão pra
+   * copiar a mesma cifra para outras linhas com texto idêntico que ainda
+   * não têm cifra nenhuma (item 190). Só faz sentido no Editor. */
+  onCopyToMatching?: (lineIndex: number) => void
 }
 
 export interface WordRef {
@@ -47,10 +52,34 @@ export default function ChordSheet({
   activeChord,
   showChords = true,
   compact = false,
+  onCopyToMatching,
 }: ChordSheetProps) {
   // No compacto a cifra fica menor que a letra, mas continua exatamente
   // em cima da mesma palavra/sílaba — só o tamanho da fonte muda.
   const effectiveChordSize = compact ? Math.max(10, Math.round(chordSize * 0.65)) : chordSize
+
+  // Quantas linhas com texto idêntico a cada linha já chorada ainda estão
+  // sem cifra nenhuma — só calcula quando o botão de copiar está habilitado
+  // (Editor), pra não gastar à toa lendo no Tocar.
+  const copyCounts = new Map<number, number>()
+  if (onCopyToMatching) {
+    const hasAnyChord = (l: LyricLine) => l.tokens.some((t) => t.chord || t.pieces?.some((p) => p.chord))
+    for (let li = 0; li < lines.length; li++) {
+      const line = lines[li]
+      if (line.section !== undefined || line.tokens.length === 0 || !hasAnyChord(line)) continue
+      const key = lineTextKey(line)
+      let count = 0
+      for (let lj = 0; lj < lines.length; lj++) {
+        if (lj === li) continue
+        const other = lines[lj]
+        if (other.section !== undefined || other.tokens.length === 0) continue
+        if (hasAnyChord(other) || lineTextKey(other) !== key) continue
+        count++
+      }
+      if (count > 0) copyCounts.set(li, count)
+    }
+  }
+
   const [dragChord, setDragChord] = useState<string | null>(null)
   const [dragPos, setDragPos] = useState<{ x: number; y: number } | null>(null)
   const [dropTarget, setDropTarget] = useState<WordRef | null>(null)
@@ -129,7 +158,8 @@ export default function ChordSheet({
           return <div key={li} className={showChords && !compact ? 'h-2' : 'h-1'} />
         }
         return (
-          <div key={li} className="flex flex-wrap items-end gap-x-1 gap-y-1">
+          <Fragment key={li}>
+          <div className="flex flex-wrap items-end gap-x-1 gap-y-1">
             {line.tokens.map((token, ti) => {
               const clickable = showChords && Boolean(onWordClick || ((onChordTap || onChordPreview) && token.chord))
               const isDropTarget = dropTarget?.lineIndex === li && dropTarget?.tokenIndex === ti
@@ -207,6 +237,15 @@ export default function ChordSheet({
               )
             })}
           </div>
+          {onCopyToMatching && copyCounts.has(li) && (
+            <button
+              className="tap-target mt-0.5 flex w-fit items-center gap-1.5 self-start rounded-full border border-dashed border-[var(--color-gold)] bg-[color-mix(in_srgb,var(--color-gold)_14%,transparent)] px-2.5 py-1 text-xs font-medium text-amber-800 dark:text-amber-300"
+              onClick={() => onCopyToMatching(li)}
+            >
+              📋 Copiar cifra para {copyCounts.get(li)} {copyCounts.get(li) === 1 ? 'linha igual' : 'linhas iguais'}
+            </button>
+          )}
+          </Fragment>
         )
       })}
       {onChordMove && (

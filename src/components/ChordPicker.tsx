@@ -19,6 +19,9 @@ interface ChordPickerProps {
   syllables?: string[]
   activeSyllable?: number
   onSyllableChange?: (syllableIndex: number) => void
+  /** Presente = permite corrigir a divisão silábica errada (item 191); a
+   * correção é lembrada pra essa palavra em qualquer música. */
+  onFixSyllables?: (syllables: string[]) => void
   /** Acordes já usados nesta música (item 184) — mostra um atalho pra
    * reaproveitar sem precisar abrir "Todos os acordes" de novo. */
   usedChords?: string[]
@@ -48,6 +51,7 @@ export default function ChordPicker({
   syllables,
   activeSyllable = 0,
   onSyllableChange,
+  onFixSyllables,
   usedChords = [],
   onSelect,
   onRemove,
@@ -59,6 +63,9 @@ export default function ChordPicker({
   onSaveVoicingThis,
 }: ChordPickerProps) {
   const [showAll, setShowAll] = useState(false)
+  const [editingSplit, setEditingSplit] = useState(false)
+  const [splitDraft, setSplitDraft] = useState('')
+  const [splitError, setSplitError] = useState('')
   const quickChords = quickPaletteForKey(currentKey)
 
   return (
@@ -103,6 +110,57 @@ export default function ChordPicker({
                 {syl}
               </button>
             ))}
+          </div>
+        )}
+
+        {syllables && syllables.length > 1 && onFixSyllables && (
+          <div className="mb-3">
+            {!editingSplit ? (
+              <button
+                className="tap-target text-xs text-slate-400 underline"
+                onClick={() => {
+                  setSplitDraft(syllables.join('-'))
+                  setSplitError('')
+                  setEditingSplit(true)
+                }}
+              >
+                Divisão errada? Corrigir
+              </button>
+            ) : (
+              <div className="flex flex-col gap-1.5 rounded-md bg-surface-alt p-2">
+                <p className="text-xs text-slate-500">Separe as sílabas com hífen:</p>
+                <input
+                  className="tap-target rounded-md border border-slate-300 px-2 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-800"
+                  value={splitDraft}
+                  onChange={(e) => setSplitDraft(e.target.value)}
+                  autoFocus
+                />
+                {splitError && <p className="text-xs text-red-500">{splitError}</p>}
+                <div className="flex gap-2">
+                  <button
+                    className="tap-target rounded-md bg-slate-900 px-3 py-1.5 text-xs font-medium text-white dark:bg-slate-100 dark:text-slate-900"
+                    onClick={() => {
+                      const parts = splitDraft.split('-').map((s) => s.trim()).filter(Boolean)
+                      const original = syllables.join('')
+                      if (parts.length < 2 || parts.join('') !== original) {
+                        setSplitError(`Precisa resultar exatamente em "${original}", só mudando onde entram os hífens.`)
+                        return
+                      }
+                      onFixSyllables(parts)
+                      setEditingSplit(false)
+                    }}
+                  >
+                    Salvar divisão
+                  </button>
+                  <button
+                    className="tap-target rounded-md border border-slate-300 px-3 py-1.5 text-xs dark:border-slate-700"
+                    onClick={() => setEditingSplit(false)}
+                  >
+                    Cancelar
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         )}
 

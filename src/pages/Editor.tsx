@@ -13,11 +13,12 @@ import {
   transposeSongToKey,
   updateSongDetails,
 } from '@/lib/songsRepo'
+import { updateSettings } from '@/lib/settingsRepo'
 import { useSettings } from '@/lib/useSettings'
-import { parseChordPro, renderChordPro, uniqueChordsInSong } from '@/utils/chordpro'
+import { lineTextKey, parseChordPro, renderChordPro, uniqueChordsInSong } from '@/utils/chordpro'
 import { COMMON_KEYS } from '@/utils/chords'
 import { inversionAtRef, withInversionAtRef, type ChordOccurrenceRef } from '@/utils/chordVoicing'
-import { splitSyllables } from '@/utils/syllables'
+import { getSyllables } from '@/utils/syllables'
 import ChordSheet, { type WordRef } from '@/components/ChordSheet'
 import ChordPicker from '@/components/ChordPicker'
 import SongForm, { songToFormValues, type SongFormValues } from '@/components/SongForm'
@@ -34,11 +35,16 @@ function chordAtSyllable(token: LyricToken, syllableIndex: number): string | und
 /** Define o acorde de uma sílaba específica da palavra, criando `pieces`
  * (dividido pelas sílabas reais) só na primeira vez que alguém usa uma
  * sílaba diferente da 0ª — palavras simples continuam usando só `chord`. */
-function setChordAtSyllable(token: LyricToken, syllableIndex: number, chord: string | undefined): LyricToken {
+function setChordAtSyllable(
+  token: LyricToken,
+  syllableIndex: number,
+  chord: string | undefined,
+  syllableOverrides?: Record<string, string[]>,
+): LyricToken {
   if (!token.pieces && syllableIndex === 0) {
     return { text: token.text, chord }
   }
-  const syllables = splitSyllables(token.text)
+  const syllables = getSyllables(token.text, syllableOverrides)
   const pieces = token.pieces ?? syllables.map((s, i) => ({ text: s, chord: i === 0 ? token.chord : undefined }))
   const newPieces = pieces.map((p, i) => (i === syllableIndex ? { ...p, chord } : p))
   return { text: token.text, pieces: newPieces, chord: newPieces.find((p) => p.chord)?.chord }
@@ -169,7 +175,7 @@ function SongEditor({ songId }: { songId: string }) {
     const newLines = lines.map((line, li) => {
       if (li !== picker.lineIndex) return line
       const tokens = line.tokens.map((t, ti) =>
-        ti === picker.tokenIndex ? setChordAtSyllable(t, picker.syllableIndex, chord) : t,
+        ti === picker.tokenIndex ? setChordAtSyllable(t, picker.syllableIndex, chord, settings.syllableOverrides) : t,
       )
       return { ...line, tokens }
     })
@@ -201,6 +207,46 @@ function SongEditor({ songId }: { songId: string }) {
 
   function handleChordRemove() {
     applyChordToOccurrence(undefined)
+  }
+
+  /** Corrige a divisão silábica de uma palavra (item 191) — a correção vale
+   * pra essa palavra em qualquer música daqui pra frente. Se a palavra atual
+   * já tinha acordes por sílaba com a divisão antiga, eles ficariam em
+   * posições erradas, então junta tudo de novo num acorde só (sílaba 0). */
+  function handleFixSyllables(word: string, newSyllables: string[]) {
+    void updateSettings({
+      syllableOverrides: { ...(settings.syllableOverrides ?? {}), [word.toLowerCase()]: newSyllables },
+    })
+    if (!lines || !picker) return
+    const token = lines[picker.lineIndex].tokens[picker.tokenIndex]
+    if (!token.pieces) return
+    const mainChord = token.pieces.find((p) => p.chord)?.chord
+    const newLines = lines.map((line, li) =>
+      li !== picker.lineIndex
+        ? line
+        : { ...line, tokens: line.tokens.map((t, ti) => (ti !== picker.tokenIndex ? t : { text: t.text, chord: mainChord })) },
+    )
+    commitLines(newLines)
+    setPicker({ ...picker, syllableIndex: 0 })
+  }
+
+  /** Copia a cifra de uma linha pra toda outra linha com o texto idêntico que
+   * ainda não tem cifra nenhuma (item 190) — mesmas posições de palavra e
+   * sílaba, já que o texto igual garante a mesma estrutura de tokens. */
+  function handleCopyToMatchingLines(sourceLineIndex: number) {
+    if (!lines) return
+    const sourceLine = lines[sourceLineIndex]
+    const sourceKey = lineTextKey(sourceLine)
+    let changed = false
+    const newLines = lines.map((line, li) => {
+      if (li === sourceLineIndex || line.section !== undefined || line.tokens.length === 0) return line
+      if (lineTextKey(line) !== sourceKey) return line
+      const hasChord = line.tokens.some((t) => t.chord || t.pieces?.some((p) => p.chord))
+      if (hasChord) return line
+      changed = true
+      return { ...line, tokens: sourceLine.tokens.map((t) => ({ ...t, pieces: t.pieces?.map((p) => ({ ...p })) })) }
+    })
+    if (changed) commitLines(newLines)
   }
 
   /** Arrastar um acorde para outra palavra troca os dois (item 171: "arrastado horizontalmente"). */
@@ -405,6 +451,7 @@ function SongEditor({ songId }: { songId: string }) {
                     chordSize={settings.chordSize}
                     onWordClick={editingEnabled ? handleWordClick : undefined}
                     onChordMove={editingEnabled ? handleChordMove : undefined}
+                    onCopyToMatching={editingEnabled ? handleCopyToMatchingLines : undefined}
                   />
                 )}
               </div>
@@ -497,9 +544,10 @@ function SongEditor({ songId }: { songId: string }) {
             currentKey={song.preferredKey}
             notation={settings.notation}
             currentChord={chord}
-            syllables={splitSyllables(activeToken.text)}
+            syllables={getSyllables(activeToken.text, settings.syllableOverrides)}
             activeSyllable={picker.syllableIndex}
             onSyllableChange={(syllableIndex) => setPicker({ ...picker, syllableIndex })}
+            onFixSyllables={(newSyllables) => handleFixSyllables(activeToken.text, newSyllables)}
             usedChords={uniqueChordsInSong(lines)}
             onSelect={handleChordSelect}
             onRemove={chord ? handleChordRemove : undefined}
