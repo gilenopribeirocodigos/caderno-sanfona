@@ -48,6 +48,14 @@ export default function Settings() {
           >
             Escuro
           </button>
+          <button
+            className={`tap-target flex-1 rounded-md border px-3 py-2 text-sm ${
+              settings.theme === 'beige' ? 'border-slate-900 bg-[#f2e8d5] text-slate-900' : 'border-slate-300 dark:border-slate-700'
+            }`}
+            onClick={() => updateSettings({ theme: 'beige' })}
+          >
+            Bege
+          </button>
         </div>
       </section>
 

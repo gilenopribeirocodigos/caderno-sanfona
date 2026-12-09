@@ -19,6 +19,7 @@ export default function App() {
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', settings.theme === 'dark')
+    document.documentElement.classList.toggle('beige', settings.theme === 'beige')
   }, [settings.theme])
 
   return (

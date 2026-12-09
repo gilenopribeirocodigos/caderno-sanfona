@@ -48,6 +48,9 @@ export default function ChordSheet({
   showChords = true,
   compact = false,
 }: ChordSheetProps) {
+  // No compacto a cifra fica menor que a letra, mas continua exatamente
+  // em cima da mesma palavra/sílaba — só o tamanho da fonte muda.
+  const effectiveChordSize = compact ? Math.max(10, Math.round(chordSize * 0.65)) : chordSize
   const [dragChord, setDragChord] = useState<string | null>(null)
   const [dragPos, setDragPos] = useState<{ x: number; y: number } | null>(null)
   const [dropTarget, setDropTarget] = useState<WordRef | null>(null)
@@ -156,7 +159,7 @@ export default function ChordSheet({
                 >
                   {showChords && !token.pieces && (
                   <span
-                    style={{ fontSize: chordSize }}
+                    style={{ fontSize: effectiveChordSize }}
                     className={`font-bold ${compact ? 'leading-none' : 'leading-tight'} ${
                       token.chord && token.chord === activeChord
                         ? 'rounded bg-amber-400 px-1 text-slate-900'
@@ -180,7 +183,7 @@ export default function ChordSheet({
                         <span key={pi} data-pi={pi} className="flex flex-col items-start">
                           {showChords && (
                             <span
-                              style={{ fontSize: chordSize }}
+                              style={{ fontSize: effectiveChordSize }}
                               className={`font-bold ${compact ? 'leading-none' : 'leading-tight'} ${
                                 piece.chord && piece.chord === activeChord
                                   ? 'rounded bg-amber-400 px-1 text-slate-900'

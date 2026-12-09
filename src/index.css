@@ -20,6 +20,12 @@
   color-scheme: dark;
 }
 
+:root.beige {
+  --color-surface: #fbf4e6;
+  --color-surface-alt: #f2e8d5;
+  color-scheme: light;
+}
+
 html,
 body,
 #root {

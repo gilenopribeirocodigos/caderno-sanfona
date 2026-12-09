@@ -4,7 +4,7 @@
 // (Fase 4) for implementada.
 
 export type ChordNotation = 'international' | 'brazilian'
-export type Theme = 'light' | 'dark'
+export type Theme = 'light' | 'dark' | 'beige'
 export type AccordionType = '12' | '48' | '80' | '96' | '120'
 export type HelpLevel = 'iniciante' | 'intermediario' | 'avancado'
 
